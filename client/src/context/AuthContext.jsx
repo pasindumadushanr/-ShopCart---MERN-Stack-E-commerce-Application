@@ -34,6 +34,7 @@ const authReducer = (state, action) => {
       };
 
     case AUTH_ACTIONS.LOGIN_SUCCESS:
+      console.log('AUTH_ACTIONS.LOGIN_SUCCESS dispatched with user:', action.payload);
       return {
         ...state,
         user: action.payload,
@@ -83,7 +84,35 @@ export const AuthProvider = ({ children }) => {
 
   // Check authentication status on app load
   useEffect(() => {
-    // Always try to check auth on app load (supports both localStorage tokens and cookies)
+    const storedToken = localStorage.getItem('token');
+    
+    // Only check auth if we have a token OR if we have cookies (for OAuth users)
+    const hasCookies = document.cookie.includes('token=');
+    
+    if (!storedToken && !hasCookies) {
+      console.log('No token in localStorage and no auth cookies, skipping auth check');
+      dispatch({ type: AUTH_ACTIONS.LOGIN_FAILURE, payload: null });
+      return;
+    }
+    
+    // If we have cookies but no localStorage token, extract token from cookies (OAuth case)
+    if (!storedToken && hasCookies) {
+      console.log('Found auth cookies but no localStorage token, extracting token...');
+      const getCookieValue = (name) => {
+        const value = `; ${document.cookie}`;
+        const parts = value.split(`; ${name}=`);
+        if (parts.length === 2) return parts.pop().split(';').shift();
+        return null;
+      };
+      
+      const cookieToken = getCookieValue('token');
+      if (cookieToken) {
+        console.log('Extracted token from cookie, storing in localStorage');
+        localStorage.setItem('token', cookieToken);
+      }
+    }
+    
+    // Now check auth
     checkAuth();
   }, []); // Empty dependency array to run only once
 
@@ -93,20 +122,23 @@ export const AuthProvider = ({ children }) => {
       const storedToken = localStorage.getItem('token');
       console.log('Token in localStorage:', storedToken ? `${storedToken.slice(0, 20)}...` : 'None');
       
-      // Try to get profile even if no localStorage token (for cookie-based auth like Google OAuth)
+      // Don't make API call if no token available
+      if (!storedToken) {
+        console.log('No token available, cannot check auth');
+        dispatch({ type: AUTH_ACTIONS.LOGIN_FAILURE, payload: null });
+        return null;
+      }
+      
+      // Try to get profile with available token
       dispatch({ type: AUTH_ACTIONS.SET_LOADING, payload: true });
       const response = await authAPI.getProfile();
       console.log('Auth check successful:', response.data);
-      
-      // If successful but no localStorage token, the user logged in via OAuth (cookies only)
-      if (!storedToken && response.data.success) {
-        console.log('User authenticated via cookies (OAuth), but no localStorage token');
-      }
       
       dispatch({
         type: AUTH_ACTIONS.LOGIN_SUCCESS,
         payload: response.data.data.user,
       });
+      console.log('checkAuth: Successfully dispatched LOGIN_SUCCESS, returning user:', response.data.data.user);
       return response.data.data.user;
     } catch (error) {
       // Only log error in development, don't spam in production

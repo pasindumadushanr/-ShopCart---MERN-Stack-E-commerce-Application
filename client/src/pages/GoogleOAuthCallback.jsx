@@ -58,9 +58,24 @@ const GoogleOAuthCallback = () => {
       // Add a small delay to ensure cookies are set and localStorage is updated
       setTimeout(async () => {
         try {
-          await checkAuth();
-          toast.success('Successfully logged in with Google!');
-          navigate('/'); // Navigate to home page after successful login
+          console.log('OAuth Callback: Starting authentication check...');
+          const user = await checkAuth();
+          console.log('OAuth Callback: Authentication check result:', user);
+          
+          if (user) {
+            console.log('OAuth Callback: User authenticated successfully, showing success message');
+            toast.success('Successfully logged in with Google!');
+            
+            // Add another small delay to ensure state is fully updated before navigation
+            setTimeout(() => {
+              console.log('OAuth Callback: Navigating to home page');
+              navigate('/');
+            }, 500);
+          } else {
+            console.error('OAuth Callback: No user returned from checkAuth');
+            toast.error('Failed to complete Google login');
+            navigate('/login');
+          }
         } catch (err) {
           console.error('OAuth callback error:', err);
           toast.error('Failed to complete Google login');

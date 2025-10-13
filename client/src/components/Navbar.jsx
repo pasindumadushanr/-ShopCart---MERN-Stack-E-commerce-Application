@@ -10,6 +10,8 @@ const Navbar = () => {
   const { itemCount } = useCart();
   const [isMenuOpen, setIsMenuOpen] = React.useState(false);
 
+  console.log('Navbar render - isAuthenticated:', isAuthenticated, 'user:', user?.email || 'none');
+
   const handleLogout = async () => {
     await logout();
     navigate('/');
